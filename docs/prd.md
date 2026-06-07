@@ -477,6 +477,10 @@ failed
 
 ## 13.3 memory_files
 
+Stores one row per generated memory file. Object storage remains the source of
+truth for the Markdown file, while this table stores object metadata and the
+full text needed for `grep`.
+
 ```txt
 id
 path
@@ -484,32 +488,18 @@ object_key
 etag
 size_bytes
 schema_version
+content_text
+line_count
+source_transcript_ids
 created_at
 updated_at
 ```
 
-## 13.4 memory_file_index
-
-Derived table for grep. This table stores one row per memory file, not one row
-per line. The full Markdown file content is stored in `content_text`; line
-numbers and context snippets are computed in application code when serving grep
-requests.
+The implemented search index is a PostgreSQL `pg_trgm` GIN index on
+`content_text`:
 
 ```txt
-id
-path
-object_key
-etag
-content_text
-line_count
-source_transcript_ids
-updated_at
-```
-
-Optional PostgreSQL full-text field:
-
-```txt
-search_vector
+ix_memory_files_content_text_trgm
 ```
 
 ## 14. Grep Design
@@ -518,8 +508,8 @@ Grep should search generated memory files and return useful snippets.
 
 Implementation:
 
-1. Store one full-text row in `memory_file_index` after each object write.
-2. Search this derived index for normal grep.
+1. Store the full memory file text on the corresponding `memory_files` row after each object write.
+2. Search `memory_files` for normal grep.
 3. For regex mode, filter candidate files and apply regex in application code.
 4. Split matching file content into lines in application code.
 5. Return line numbers and context lines.

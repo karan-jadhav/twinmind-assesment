@@ -1,6 +1,7 @@
 from backend.config import Settings
+import backend.worker.tasks as task_module
 from backend.worker.celery_app import create_celery_app
-from backend.worker.tasks import worker_ping
+from backend.worker.tasks import generate_memories, worker_ping
 
 
 def test_create_celery_app_uses_redis_settings():
@@ -25,3 +26,30 @@ def test_worker_ping_task_is_registered():
 
     assert "backend.worker.ping" in app.tasks
     assert worker_ping.run() == "pong"
+
+
+def test_generate_memories_task_is_registered():
+    app = create_celery_app(Settings())
+
+    assert "backend.worker.generate_memories" in app.tasks
+
+
+def test_generate_memories_task_runs_memory_generation(monkeypatch):
+    async def fake_run_memory_generation_job(job_id: str):
+        return {
+            "job_id": job_id,
+            "status": "completed",
+            "memory_file_count": 1,
+        }
+
+    monkeypatch.setattr(
+        task_module,
+        "run_memory_generation_job",
+        fake_run_memory_generation_job,
+    )
+
+    assert generate_memories.run("job_123") == {
+        "job_id": "job_123",
+        "status": "completed",
+        "memory_file_count": 1,
+    }

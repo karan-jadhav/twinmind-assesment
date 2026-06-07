@@ -30,5 +30,5 @@ class TranscriptCreateRequest(BaseModel):
 
 class TranscriptCreateResponse(BaseModel):
     transcript_id: str
+    job_id: str
     status: str
-

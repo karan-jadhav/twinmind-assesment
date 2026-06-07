@@ -1,16 +1,29 @@
 from hashlib import sha256
+from typing import Protocol
 from uuid import uuid4
 
 from anyio import to_thread
 
-from backend.db.models import Transcript
+from backend.db.models import ProcessingJob, Transcript
+from backend.repositories.processing_jobs import ProcessingJobRepository
 from backend.repositories.transcripts import TranscriptRepository
 from backend.schemas.transcripts import TranscriptCreateRequest, TranscriptCreateResponse
 
 
+class MemoryJobDispatcher(Protocol):
+    def __call__(self, job_id: str) -> None: ...
+
+
 class TranscriptService:
-    def __init__(self, repository: TranscriptRepository) -> None:
+    def __init__(
+        self,
+        repository: TranscriptRepository,
+        job_repository: ProcessingJobRepository,
+        enqueue_memory_generation: MemoryJobDispatcher,
+    ) -> None:
         self.repository = repository
+        self.job_repository = job_repository
+        self.enqueue_memory_generation = enqueue_memory_generation
 
     async def ingest_transcript(
         self,
@@ -24,10 +37,18 @@ class TranscriptService:
             content_hash=content_hash,
         )
         if existing is not None:
+            job = self.job_repository.find_latest_for_transcript(existing.id)
+            if job is None:
+                job = self._new_processing_job(existing.id)
+                self.job_repository.add(job)
+                self.repository.session.commit()
+                self.enqueue_memory_generation(job.id)
+
             return (
                 TranscriptCreateResponse(
                     transcript_id=existing.id,
-                    status="stored",
+                    job_id=job.id,
+                    status=job.status,
                 ),
                 False,
             )
@@ -39,13 +60,18 @@ class TranscriptService:
             idempotency_key=idempotency_key,
             content_hash=content_hash,
         )
+        job = self._new_processing_job(transcript.id)
         self.repository.add(transcript)
+        self.repository.session.flush()
+        self.job_repository.add(job)
         self.repository.session.commit()
+        self.enqueue_memory_generation(job.id)
 
         return (
             TranscriptCreateResponse(
                 transcript_id=transcript.id,
-                status="stored",
+                job_id=job.id,
+                status=job.status,
             ),
             True,
         )
@@ -55,3 +81,13 @@ class TranscriptService:
 
     def _new_transcript_id(self) -> str:
         return f"tr_{uuid4().hex[:26]}"
+
+    def _new_processing_job(self, transcript_id: str) -> ProcessingJob:
+        return ProcessingJob(
+            id=self._new_job_id(),
+            transcript_id=transcript_id,
+            status="queued",
+        )
+
+    def _new_job_id(self) -> str:
+        return f"job_{uuid4().hex[:26]}"

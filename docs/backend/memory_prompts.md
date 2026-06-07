@@ -5,9 +5,9 @@ Memory extraction prompts live in `prompts/`.
 ## Extractor
 
 `prompts/memory_extractor.md` converts one stored transcript into strict JSON
-memory candidates. It does not produce Markdown files directly. The worker will
-validate the JSON, resolve paths, merge with existing memory files, and write
-Markdown to object storage.
+memory candidates. It does not produce Markdown files directly. The worker
+validates the JSON, resolves paths, renders Markdown memory files, writes them
+to object storage, and stores the searchable file text on `memory_files`.
 
 The worker should call the LLM through `OpenRouterLLMService.complete_structured`
 with a Pydantic schema for the expected memory candidate payload. This lets

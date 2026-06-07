@@ -26,3 +26,5 @@ class TranscriptRepository:
         self.session.add(transcript)
         return transcript
 
+    def get(self, transcript_id: str) -> Transcript | None:
+        return self.session.get(Transcript, transcript_id)
