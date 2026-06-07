@@ -39,3 +39,18 @@ through the repository/service path. A healthy database returns:
 Future route groups should follow the same structure: route module, service,
 repository, and schemas as needed.
 
+## Transcript Route
+
+`POST /transcripts` and `POST /api/transcripts` use the same layering:
+
+- `backend/api/routes_transcripts.py`
+- `backend/services/transcripts.py`
+- `backend/repositories/transcripts.py`
+- `backend/schemas/transcripts.py`
+
+The route stores transcripts only. Job creation will be added after the
+`processing_jobs` table exists.
+
+Route handlers are async. CPU-bound or potentially expensive synchronous work
+inside a request should be offloaded explicitly; transcript ingestion currently
+does this for SHA-256 content hashing.

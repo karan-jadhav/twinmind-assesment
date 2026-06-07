@@ -110,7 +110,6 @@ Ingest a conversation transcript and enqueue memory generation.
 
 ```json
 {
-  "user_id": "demo",
   "transcript": "User: I prefer remote backend roles...\nAssistant: Got it.",
   "metadata": {
     "source": "manual"
@@ -149,7 +148,6 @@ Retrieve a stored transcript.
 ```json
 {
   "id": "tr_01J...",
-  "user_id": "demo",
   "transcript": "User: ...",
   "metadata": {},
   "processing_status": "completed",
@@ -166,7 +164,7 @@ List files and directories in the memory tree.
 ### Request
 
 ```txt
-GET /memories/ls?user_id=demo&path=/preferences
+GET /memories/ls?path=/preferences
 ```
 
 ### Response
@@ -195,7 +193,7 @@ Read one memory file.
 ### Request
 
 ```txt
-GET /memories/cat?user_id=demo&path=/preferences/work-style.md
+GET /memories/cat?path=/preferences/work-style.md
 ```
 
 ### Response
@@ -217,7 +215,7 @@ Search memory files.
 ### Request
 
 ```txt
-GET /memories/grep?user_id=demo&q=remote&path=/&case_sensitive=false&regex=false&context=2
+GET /memories/grep?q=remote&path=/&case_sensitive=false&regex=false&context=2
 ```
 
 ### Response
@@ -287,13 +285,13 @@ Use a simple, predictable tree.
 Object storage key format:
 
 ```txt
-users/{user_id}/memories/{path}
+memories/{path}
 ```
 
 Example:
 
 ```txt
-users/demo/memories/preferences/work-style.md
+memories/preferences/work-style.md
 ```
 
 ## 8. Memory File Format
@@ -445,7 +443,6 @@ prompt_version: memory-extractor-v1
 
 ```txt
 id
-user_id
 content
 metadata_json
 idempotency_key
@@ -482,7 +479,6 @@ failed
 
 ```txt
 id
-user_id
 path
 object_key
 etag
@@ -494,11 +490,13 @@ updated_at
 
 ## 13.4 memory_file_index
 
-Derived table for grep.
+Derived table for grep. This table stores one row per memory file, not one row
+per line. The full Markdown file content is stored in `content_text`; line
+numbers and context snippets are computed in application code when serving grep
+requests.
 
 ```txt
 id
-user_id
 path
 object_key
 etag
@@ -520,11 +518,12 @@ Grep should search generated memory files and return useful snippets.
 
 Implementation:
 
-1. Store memory content in `memory_file_index` after each object write.
+1. Store one full-text row in `memory_file_index` after each object write.
 2. Search this derived index for normal grep.
 3. For regex mode, filter candidate files and apply regex in application code.
-4. Return line numbers and context lines.
-5. Keep object storage as the source of truth.
+4. Split matching file content into lines in application code.
+5. Return line numbers and context lines.
+6. Keep object storage as the source of truth.
 
 Support query parameters:
 
@@ -576,7 +575,7 @@ Failure behavior:
 Idempotency:
 
 ```txt
-idempotency_hash = sha256(user_id + transcript_content + prompt_version)
+idempotency_hash = sha256(transcript_content + prompt_version)
 ```
 
 If the same transcript is submitted again, return the existing transcript/job instead of regenerating duplicate memories.

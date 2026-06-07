@@ -1,6 +1,10 @@
+from inspect import iscoroutinefunction
+
 import httpx
 import pytest
 
+from backend.api.routes_health import health_check
+from backend.api.routes_transcripts import create_transcript
 from backend.db.session import get_db_session, normalize_database_url
 from backend.main import create_app
 
@@ -66,3 +70,8 @@ def test_normalize_database_url_preserves_explicit_driver():
         normalize_database_url("postgresql+psycopg://user:pass@localhost:5432/app")
         == "postgresql+psycopg://user:pass@localhost:5432/app"
     )
+
+
+def test_route_handlers_are_async():
+    assert iscoroutinefunction(health_check)
+    assert iscoroutinefunction(create_transcript)

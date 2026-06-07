@@ -9,7 +9,7 @@ router = APIRouter(tags=["health"])
 
 
 @router.get("/health", response_model=HealthResponse)
-def health_check(service: HealthServiceDep) -> HealthResponse | JSONResponse:
+async def health_check(service: HealthServiceDep) -> HealthResponse | JSONResponse:
     result = service.get_health()
     if result.status != "ok":
         return JSONResponse(
@@ -18,4 +18,3 @@ def health_check(service: HealthServiceDep) -> HealthResponse | JSONResponse:
         )
 
     return result
-

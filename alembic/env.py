@@ -2,6 +2,7 @@ from logging.config import fileConfig
 
 from backend.config import get_settings
 from backend.db.base import Base
+import backend.db.models  # noqa: F401
 from backend.db.session import normalize_database_url
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
