@@ -13,6 +13,8 @@ implementation notes for the Memory Wiki backend.
   tables, constraints, and model ownership.
 - [Transcript Ingestion](./backend/transcript_ingestion.md): current
   `POST /transcripts` behavior and idempotent persistence flow.
+- [Local Object Storage](./backend/local_object_storage.md): MinIO-based local
+  S3-compatible storage and bucket initialization.
 
 ## Conventions
 
