@@ -54,3 +54,9 @@ The route stores transcripts only. Job creation will be added after the
 Route handlers are async. CPU-bound or potentially expensive synchronous work
 inside a request should be offloaded explicitly; transcript ingestion currently
 does this for SHA-256 content hashing.
+
+## LLM
+
+Real LLM calls are isolated in `backend/llm`. The OpenRouter client uses the
+OpenAI-compatible chat completions API and defaults to
+`openai/gpt-oss-120b:free`.

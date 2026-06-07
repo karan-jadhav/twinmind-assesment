@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     s3_force_path_style: bool = True
 
     use_fake_llm: bool = True
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_model: str = "openai/gpt-oss-120b:free"
+    openrouter_site_url: str | None = None
+    openrouter_app_title: str = "TwinMind"
 
 
 @lru_cache

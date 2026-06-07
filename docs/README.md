@@ -15,6 +15,8 @@ implementation notes for the Memory Wiki backend.
   `POST /transcripts` behavior and idempotent persistence flow.
 - [Local Object Storage](./backend/local_object_storage.md): MinIO-based local
   S3-compatible storage and bucket initialization.
+- [OpenRouter LLM](./backend/openrouter_llm.md): OpenRouter configuration and
+  chat completion service behavior.
 
 ## Conventions
 
