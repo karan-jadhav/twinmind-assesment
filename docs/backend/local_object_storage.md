@@ -39,3 +39,20 @@ S3_FORCE_PATH_STYLE=true
 The `minio-init` service waits until the MinIO API accepts credentials and then
 creates the configured bucket if it does not already exist.
 
+## Backend Service
+
+`backend.services.object_storage.ObjectStorageService` wraps boto3 S3 uploads.
+It uses the S3 settings from `backend.config.Settings` and exposes async
+`upload_bytes()` for route and worker code.
+
+```python
+stored_object = await object_storage.upload_bytes(
+    key="transcripts/tr_123.txt",
+    body=b"transcript text",
+    content_type="text/plain",
+    metadata={"transcript_id": "tr_123"},
+)
+```
+
+The method runs boto3's blocking `put_object` call in a worker thread and
+returns bucket, key, `s3://...` URI, ETag, and version ID when available.

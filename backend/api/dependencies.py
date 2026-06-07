@@ -7,6 +7,7 @@ from backend.db.session import get_db_session
 from backend.repositories.health import HealthRepository
 from backend.repositories.transcripts import TranscriptRepository
 from backend.services.health import HealthService
+from backend.services.object_storage import ObjectStorageService
 from backend.services.transcripts import TranscriptService
 
 
@@ -25,3 +26,13 @@ def get_transcript_service(session: DatabaseSession) -> TranscriptService:
 
 
 TranscriptServiceDep = Annotated[TranscriptService, Depends(get_transcript_service)]
+
+
+def get_object_storage_service() -> ObjectStorageService:
+    return ObjectStorageService()
+
+
+ObjectStorageServiceDep = Annotated[
+    ObjectStorageService,
+    Depends(get_object_storage_service),
+]

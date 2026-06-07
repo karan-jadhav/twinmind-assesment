@@ -27,10 +27,10 @@ class Settings(BaseSettings):
     celery_result_backend_url: str = "redis://localhost:6379/1"
 
     aws_default_region: str = "us-east-1"
-    aws_access_key_id: str = "test"
-    aws_secret_access_key: str = "test"
+    aws_access_key_id: str = "minioadmin"
+    aws_secret_access_key: str = "minioadmin"
     s3_bucket: str = "twinmind-memory"
-    s3_endpoint_url: str = "http://localhost:4566"
+    s3_endpoint_url: str = "http://localhost:9000"
     s3_force_path_style: bool = True
 
     use_fake_llm: bool = True
