@@ -1,0 +1,18 @@
+# Documentation
+
+This folder contains project planning notes, architecture decisions, and
+implementation notes for the Memory Wiki backend.
+
+## Index
+
+- [Product Requirements](./prd.md): scope, API requirements, architecture,
+  storage model, tradeoffs, and build order.
+- [Backend App Skeleton](./backend/app_skeleton.md): current FastAPI layout,
+  database dependency wiring, health route, and layering conventions.
+
+## Conventions
+
+Backend implementation notes live under `docs/backend/`. Keep docs concise,
+focused on decisions that help future implementation work, and update them when
+backend structure or behavior changes.
+
