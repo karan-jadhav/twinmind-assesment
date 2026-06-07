@@ -19,6 +19,8 @@ implementation notes for the Memory Wiki backend.
   local worker command.
 - [OpenRouter LLM](./backend/openrouter_llm.md): OpenRouter configuration and
   chat completion service behavior.
+- [Memory Prompts](./backend/memory_prompts.md): prompt files and extractor
+  input/output contract.
 
 ## Conventions
 

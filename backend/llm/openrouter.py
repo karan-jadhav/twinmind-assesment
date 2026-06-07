@@ -1,10 +1,15 @@
 from collections.abc import Sequence
-from typing import Any
+from typing import TypeVar
 
-import httpx
+from langchain_core.messages import AIMessage
+from langchain_openrouter import ChatOpenRouter
+from pydantic import BaseModel, SecretStr
 
 from backend.config import Settings, get_settings
 from backend.llm.base import ChatMessage, LLMCompletion
+
+
+StructuredOutput = TypeVar("StructuredOutput", bound=BaseModel)
 
 
 class OpenRouterLLMService:
@@ -12,10 +17,10 @@ class OpenRouterLLMService:
         self,
         *,
         settings: Settings | None = None,
-        http_client: httpx.AsyncClient | None = None,
+        chat_model: ChatOpenRouter | None = None,
     ) -> None:
         self.settings = settings or get_settings()
-        self.http_client = http_client
+        self.chat_model = chat_model
 
     async def complete(
         self,
@@ -27,63 +32,80 @@ class OpenRouterLLMService:
         if not self.settings.openrouter_api_key:
             raise ValueError("OPENROUTER_API_KEY is required")
 
-        payload: dict[str, Any] = {
-            "model": self.settings.openrouter_model,
-            "messages": list(messages),
-        }
-        if temperature is not None:
-            payload["temperature"] = temperature
-        if max_completion_tokens is not None:
-            payload["max_completion_tokens"] = max_completion_tokens
-
-        if self.http_client is not None:
-            data = await self._post_completion(self.http_client, payload)
-        else:
-            async with httpx.AsyncClient(
-                base_url=self.settings.openrouter_base_url,
-                timeout=60,
-            ) as client:
-                data = await self._post_completion(client, payload)
-
-        return self._parse_completion(data)
-
-    async def _post_completion(
-        self,
-        client: httpx.AsyncClient,
-        payload: dict[str, Any],
-    ) -> dict[str, Any]:
-        response = await client.post(
-            "/chat/completions",
-            headers=self._headers(),
-            json=payload,
+        chat_model = self.chat_model or self._create_chat_model(
+            temperature=temperature,
+            max_completion_tokens=max_completion_tokens,
         )
-        response.raise_for_status()
-        return response.json()
+        response = await chat_model.ainvoke(
+            [(message["role"], message["content"]) for message in messages]
+        )
 
-    def _headers(self) -> dict[str, str]:
-        headers = {
-            "Authorization": f"Bearer {self.settings.openrouter_api_key}",
-            "Content-Type": "application/json",
-        }
-        if self.settings.openrouter_site_url:
-            headers["HTTP-Referer"] = self.settings.openrouter_site_url
-        if self.settings.openrouter_app_title:
-            headers["X-OpenRouter-Title"] = self.settings.openrouter_app_title
-        return headers
+        return self._parse_completion(response)
 
-    def _parse_completion(self, data: dict[str, Any]) -> LLMCompletion:
-        choices = data.get("choices") or []
-        if not choices:
-            raise ValueError("OpenRouter response did not include choices")
+    async def complete_structured(
+        self,
+        *,
+        messages: Sequence[ChatMessage],
+        schema: type[StructuredOutput],
+        temperature: float | None = None,
+        max_completion_tokens: int | None = None,
+    ) -> StructuredOutput:
+        if not self.settings.openrouter_api_key:
+            raise ValueError("OPENROUTER_API_KEY is required")
 
-        message = choices[0].get("message") or {}
-        content = message.get("content")
+        chat_model = self.chat_model or self._create_chat_model(
+            temperature=temperature,
+            max_completion_tokens=max_completion_tokens,
+        )
+        structured_model = chat_model.with_structured_output(
+            schema,
+            method="json_schema",
+        )
+        response = await structured_model.ainvoke(
+            [(message["role"], message["content"]) for message in messages]
+        )
+
+        if isinstance(response, schema):
+            return response
+
+        return schema.model_validate(response)
+
+    def _create_chat_model(
+        self,
+        *,
+        temperature: float | None = None,
+        max_completion_tokens: int | None = None,
+    ) -> ChatOpenRouter:
+        return ChatOpenRouter(
+            model=self.settings.openrouter_model,
+            api_key=SecretStr(self.settings.openrouter_api_key),
+            base_url=self.settings.openrouter_base_url,
+            app_url=self.settings.openrouter_app_url,
+            app_title=self.settings.openrouter_app_title,
+            temperature=temperature,
+            max_completion_tokens=max_completion_tokens,
+        )
+
+    def _parse_completion(self, message: AIMessage) -> LLMCompletion:
+        content = message.content
         if not isinstance(content, str):
-            raise ValueError("OpenRouter response did not include message content")
+            content = str(message.text)
 
         return LLMCompletion(
             content=content,
-            model=data.get("model", self.settings.openrouter_model),
-            usage=data.get("usage"),
+            model=message.response_metadata.get(
+                "model_name",
+                self.settings.openrouter_model,
+            ),
+            usage=self._parse_usage(message),
         )
 
+    def _parse_usage(self, message: AIMessage) -> dict[str, int] | None:
+        if not message.usage_metadata:
+            return None
+
+        return {
+            key: value
+            for key, value in dict(message.usage_metadata).items()
+            if isinstance(value, int)
+        }

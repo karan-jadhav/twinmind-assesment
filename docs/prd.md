@@ -315,7 +315,7 @@ created_at: 2026-06-06T10:00:00Z
 updated_at: 2026-06-06T10:05:00Z
 source_transcript_ids:
   - tr_01J...
-prompt_version: memory-extractor-v1
+prompt_name: memory-extractor
 ---
 
 # Work style preferences
@@ -364,7 +364,7 @@ Input:
 
 * Raw transcript.
 * Current timestamp.
-* User ID.
+* Transcript ID.
 * Prompt version.
 
 Output strict JSON:
@@ -427,14 +427,14 @@ Store prompts in the repo:
 
 ```txt
 prompts/
-├── memory_extractor_v1.md
-└── memory_merger_v1.md
+├── memory_extractor.md
+└── memory_merger.md
 ```
 
 Every generated memory file should include:
 
 ```txt
-prompt_version: memory-extractor-v1
+prompt_name: memory-extractor
 ```
 
 ## 13. Database Tables
@@ -575,7 +575,7 @@ Failure behavior:
 Idempotency:
 
 ```txt
-idempotency_hash = sha256(transcript_content + prompt_version)
+idempotency_hash = sha256(transcript_content)
 ```
 
 If the same transcript is submitted again, return the existing transcript/job instead of regenerating duplicate memories.
@@ -764,8 +764,8 @@ memory-wiki/
 │   │   └── memory_worker.py
 │   └── main.py
 ├── prompts/
-│   ├── memory_extractor_v1.md
-│   └── memory_merger_v1.md
+│   ├── memory_extractor.md
+│   └── memory_merger.md
 ├── evals/
 │   ├── cases/
 │   └── run_evals.py

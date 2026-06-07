@@ -1,9 +1,9 @@
-import json
-
-import httpx
 import pytest
+from langchain_core.messages import AIMessage
+from pydantic import BaseModel, SecretStr
 
 from backend.config import Settings
+import backend.llm.openrouter as openrouter_module
 from backend.llm.openrouter import OpenRouterLLMService
 
 
@@ -12,94 +12,139 @@ def test_openrouter_settings_defaults():
 
     assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
     assert settings.openrouter_model == "openai/gpt-oss-120b:free"
+    assert settings.openrouter_app_title == "TwinMind"
 
 
-@pytest.mark.anyio
-async def test_openrouter_service_sends_chat_completion_request():
-    captured_request: httpx.Request | None = None
+def test_openrouter_service_builds_langchain_model(monkeypatch):
+    captured_kwargs = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal captured_request
-        captured_request = request
-        return httpx.Response(
-            200,
-            json={
-                "id": "gen_123",
-                "model": "openai/gpt-oss-120b:free",
-                "choices": [
-                    {
-                        "message": {
-                            "role": "assistant",
-                            "content": "Remembered.",
-                        }
-                    }
-                ],
-                "usage": {
-                    "prompt_tokens": 3,
-                    "completion_tokens": 2,
-                    "total_tokens": 5,
-                },
-            },
+    class FakeChatOpenRouter:
+        def __init__(self, **kwargs):
+            captured_kwargs.update(kwargs)
+
+    monkeypatch.setattr(openrouter_module, "ChatOpenRouter", FakeChatOpenRouter)
+    service = OpenRouterLLMService(
+        settings=Settings(
+            openrouter_api_key="sk-or-test",
+            openrouter_app_url="https://example.com",
+            openrouter_app_title="TwinMind Test",
         )
+    )
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(handler),
-        base_url="https://openrouter.ai/api/v1",
-    ) as client:
-        service = OpenRouterLLMService(
-            settings=Settings(
-                openrouter_api_key="sk-or-test",
-                openrouter_site_url="https://example.com",
-                openrouter_app_title="TwinMind Test",
-            ),
-            http_client=client,
-        )
+    service._create_chat_model(temperature=0.2, max_completion_tokens=128)
 
-        response = await service.complete(
-            messages=[
-                {"role": "system", "content": "Extract memory."},
-                {"role": "user", "content": "User prefers backend roles."},
-            ],
-            temperature=0.2,
-            max_completion_tokens=128,
-        )
-
-    assert captured_request is not None
-    assert captured_request.method == "POST"
-    assert captured_request.url.path == "/api/v1/chat/completions"
-    assert captured_request.headers["authorization"] == "Bearer sk-or-test"
-    assert captured_request.headers["http-referer"] == "https://example.com"
-    assert captured_request.headers["x-openrouter-title"] == "TwinMind Test"
-
-    payload = json.loads(captured_request.content)
-    assert payload == {
+    assert captured_kwargs == {
         "model": "openai/gpt-oss-120b:free",
-        "messages": [
-            {"role": "system", "content": "Extract memory."},
-            {"role": "user", "content": "User prefers backend roles."},
-        ],
+        "api_key": SecretStr("sk-or-test"),
+        "base_url": "https://openrouter.ai/api/v1",
+        "app_url": "https://example.com",
+        "app_title": "TwinMind Test",
         "temperature": 0.2,
         "max_completion_tokens": 128,
     }
+
+
+@pytest.mark.anyio
+async def test_openrouter_service_invokes_langchain_model():
+    class FakeChatModel:
+        def __init__(self):
+            self.messages = None
+
+        async def ainvoke(self, messages):
+            self.messages = messages
+            return AIMessage(
+                content="Remembered.",
+                response_metadata={"model_name": "openai/gpt-oss-120b:free"},
+                usage_metadata={
+                    "input_tokens": 3,
+                    "output_tokens": 2,
+                    "total_tokens": 5,
+                },
+            )
+
+    chat_model = FakeChatModel()
+    service = OpenRouterLLMService(
+        settings=Settings(openrouter_api_key="sk-or-test"),
+        chat_model=chat_model,
+    )
+
+    response = await service.complete(
+        messages=[
+            {"role": "system", "content": "Extract memory."},
+            {"role": "user", "content": "User prefers backend roles."},
+        ],
+    )
+
+    assert chat_model.messages == [
+        ("system", "Extract memory."),
+        ("user", "User prefers backend roles."),
+    ]
     assert response.content == "Remembered."
     assert response.model == "openai/gpt-oss-120b:free"
     assert response.usage == {
-        "prompt_tokens": 3,
-        "completion_tokens": 2,
+        "input_tokens": 3,
+        "output_tokens": 2,
         "total_tokens": 5,
     }
 
 
 @pytest.mark.anyio
-async def test_openrouter_service_requires_api_key():
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda request: httpx.Response(200)),
-        base_url="https://openrouter.ai/api/v1",
-    ) as client:
-        service = OpenRouterLLMService(
-            settings=Settings(openrouter_api_key=""),
-            http_client=client,
-        )
+async def test_openrouter_service_invokes_structured_output():
+    class MemoryCandidate(BaseModel):
+        title: str
+        summary: str
 
-        with pytest.raises(ValueError, match="OPENROUTER_API_KEY"):
-            await service.complete(messages=[{"role": "user", "content": "Hello"}])
+    class FakeStructuredModel:
+        def __init__(self):
+            self.messages = None
+
+        async def ainvoke(self, messages):
+            self.messages = messages
+            return MemoryCandidate(
+                title="Remote backend preference",
+                summary="The user prefers remote backend roles.",
+            )
+
+    class FakeChatModel:
+        def __init__(self):
+            self.schema = None
+            self.method = None
+            self.structured_model = FakeStructuredModel()
+
+        def with_structured_output(self, schema, *, method):
+            self.schema = schema
+            self.method = method
+            return self.structured_model
+
+    chat_model = FakeChatModel()
+    service = OpenRouterLLMService(
+        settings=Settings(openrouter_api_key="sk-or-test"),
+        chat_model=chat_model,
+    )
+
+    response = await service.complete_structured(
+        messages=[
+            {"role": "system", "content": "Extract memory as JSON."},
+            {"role": "user", "content": "User prefers remote backend roles."},
+        ],
+        schema=MemoryCandidate,
+    )
+
+    assert chat_model.schema is MemoryCandidate
+    assert chat_model.method == "json_schema"
+    assert chat_model.structured_model.messages == [
+        ("system", "Extract memory as JSON."),
+        ("user", "User prefers remote backend roles."),
+    ]
+    assert response == MemoryCandidate(
+        title="Remote backend preference",
+        summary="The user prefers remote backend roles.",
+    )
+
+
+@pytest.mark.anyio
+async def test_openrouter_service_requires_api_key():
+    service = OpenRouterLLMService(settings=Settings(openrouter_api_key=""))
+
+    with pytest.raises(ValueError, match="OPENROUTER_API_KEY"):
+        await service.complete(messages=[{"role": "user", "content": "Hello"}])
