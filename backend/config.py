@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://twinmind:twinmind@localhost:5432/twinmind"
 
     redis_url: str = "redis://localhost:6379/0"
+    celery_result_backend_url: str = "redis://localhost:6379/1"
 
     aws_default_region: str = "us-east-1"
     aws_access_key_id: str = "test"

@@ -55,6 +55,13 @@ Route handlers are async. CPU-bound or potentially expensive synchronous work
 inside a request should be offloaded explicitly; transcript ingestion currently
 does this for SHA-256 content hashing.
 
+## Worker
+
+Background work is configured through Celery in `backend/worker`. The Celery app
+uses Redis as the broker and result backend. The current worker task module only
+contains a ping task; memory processing tasks will be added once processing job
+state exists in the database.
+
 ## LLM
 
 Real LLM calls are isolated in `backend/llm`. The OpenRouter client uses the
