@@ -47,6 +47,9 @@ async def test_upload_bytes_stores_object_with_metadata():
             self.put_object_kwargs = kwargs
             return {"ETag": '"abc123"', "VersionId": "version-1"}
 
+        def delete_object(self, **kwargs):
+            return {}
+
     client = FakeS3Client()
     service = ObjectStorageService(
         settings=Settings(s3_bucket="twinmind-memory"),
@@ -84,6 +87,9 @@ async def test_upload_bytes_omits_optional_put_object_fields():
             self.put_object_kwargs = kwargs
             return {}
 
+        def delete_object(self, **kwargs):
+            return {}
+
     client = FakeS3Client()
     service = ObjectStorageService(
         settings=Settings(s3_bucket="twinmind-memory"),
@@ -102,3 +108,30 @@ async def test_upload_bytes_omits_optional_put_object_fields():
     }
     assert stored_object.etag is None
     assert stored_object.version_id is None
+
+
+@pytest.mark.anyio
+async def test_delete_object_deletes_s3_key():
+    class FakeS3Client:
+        def __init__(self):
+            self.delete_object_kwargs = None
+
+        def put_object(self, **kwargs):
+            return {}
+
+        def delete_object(self, **kwargs):
+            self.delete_object_kwargs = kwargs
+            return {}
+
+    client = FakeS3Client()
+    service = ObjectStorageService(
+        settings=Settings(s3_bucket="twinmind-memory"),
+        s3_client=client,
+    )
+
+    await service.delete_object(key="memories/preferences/food/banana.md")
+
+    assert client.delete_object_kwargs == {
+        "Bucket": "twinmind-memory",
+        "Key": "memories/preferences/food/banana.md",
+    }

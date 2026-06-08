@@ -127,6 +127,59 @@ async def test_post_transcripts_reuses_duplicate_transcript(app, session_factory
 
 
 @pytest.mark.anyio
+async def test_post_transcripts_retries_duplicate_when_latest_job_failed(
+    app,
+    session_factory,
+):
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        first_response = await client.post(
+            "/transcripts",
+            json={
+                "transcript": "User: Retry failed memory generation.",
+            },
+        )
+
+    first_payload = first_response.json()
+    with session_factory() as session:
+        failed_job = session.get(ProcessingJob, first_payload["job_id"])
+        assert failed_job is not None
+        failed_job.status = "failed"
+        session.commit()
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        second_response = await client.post(
+            "/transcripts",
+            json={
+                "transcript": "User: Retry failed memory generation.",
+            },
+        )
+
+    assert first_response.status_code == 201
+    assert second_response.status_code == 200
+    second_payload = second_response.json()
+    assert second_payload["transcript_id"] == first_payload["transcript_id"]
+    assert second_payload["job_id"] != first_payload["job_id"]
+    assert second_payload["status"] == "queued"
+
+    with session_factory() as session:
+        transcript_count = len(session.scalars(select(Transcript)).all())
+        jobs = session.scalars(select(ProcessingJob)).all()
+
+    assert transcript_count == 1
+    assert len(jobs) == 2
+    assert app.state.enqueued_job_ids == [
+        first_payload["job_id"],
+        second_payload["job_id"],
+    ]
+
+
+@pytest.mark.anyio
 async def test_post_transcripts_rejects_blank_transcript(app):
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),

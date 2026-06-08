@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 
 
-DEFAULT_TRANSCRIPT = "User: I love to eat banana.\nAssistant: Got it."
+DEFAULT_TRANSCRIPT = "User: I tried apple latest mobile and i just loved it.\nAssistant: Got it."
 
 
 def parse_args() -> argparse.Namespace:

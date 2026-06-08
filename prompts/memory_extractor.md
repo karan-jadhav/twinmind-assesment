@@ -35,7 +35,8 @@ Return exactly this top-level shape:
       "evidence": "User said they prefer remote backend engineering roles and can overlap with US hours.",
       "confidence": 0.88,
       "stability": "stable",
-      "suggested_path": "/preferences/work-style.md",
+      "suggested_path": "/preferences/work/remote-backend.md",
+      "initial_markdown": "---\npath: /preferences/work/remote-backend.md\nprompt_name: memory-extractor\nupdated_at: 2026-06-07T10:00:00Z\nsource_transcript_ids:\n  - tr_...\n---\n\n# Remote Backend Work\n\n- The user prefers remote backend engineering roles and can overlap with US hours.\n  - Evidence: User said they prefer remote backend engineering roles and can overlap with US hours.\n",
       "tags": ["remote", "backend", "US hours"],
       "merge_intent": "update"
     }
@@ -98,6 +99,9 @@ Use:
 - `supersede` when the transcript contradicts or replaces older information.
 - `skip` only for low-value or duplicate information that should not be written.
 
+For `skip`, set `initial_markdown` to an empty string. For every other
+`merge_intent`, `initial_markdown` must be a complete Markdown file body.
+
 ## What To Extract
 
 Extract memories that are useful for future retrieval, personalization, or
@@ -148,14 +152,19 @@ Guidance:
 Valid examples:
 
 ```txt
-/preferences/work-style.md
-/preferences/tools.md
-/people/jane-doe.md
-/projects/memory-wiki.md
-/commitments/2026-06.md
+/preferences/work/remote-backend.md
+/preferences/tools/python.md
+/preferences/communication/async-updates.md
+/preferences/food/fruit.md
+/preferences/food/dietary-restrictions.md
+/people/jane-doe/context.md
+/projects/memory-wiki/backend.md
+/projects/memory-wiki/storage.md
+/commitments/2026/06/interview-task.md
 /events/2026/06/interview-task.md
-/facts/profile.md
-/corrections/profile.md
+/facts/profile/work-history.md
+/facts/profile/location.md
+/corrections/profile/location.md
 ```
 
 Rules:
@@ -164,12 +173,67 @@ Rules:
 - Must not contain `..`, `~`, duplicate slashes, URL schemes, or backslashes.
 - Use lowercase kebab-case path segments.
 - Use stable, human-readable paths.
-- Route preferences to `/preferences/...`.
-- Route people to `/people/{person-slug}.md`.
-- Route projects to `/projects/{project-slug}.md`.
-- Route commitments to `/commitments/YYYY-MM.md` when a date is available.
+- Use directories and subdirectories. Do not put every memory into one generic
+  file.
+- Pick one Markdown file per coherent topic, not one file per transcript.
+- Split unrelated memories into different paths even when they come from the
+  same transcript.
+- Group related memories under a stable parent folder so future transcripts can
+  update the same topic file.
+- Avoid generic catch-all paths like `/preferences/transcript-preferences.md`,
+  `/general/memory.md`, `/facts/notes.md`, or `/misc/summary.md`.
+- Route work preferences to `/preferences/work/{topic}.md`.
+- Route tool preferences to `/preferences/tools/{tool-or-topic}.md`.
+- Route communication preferences to `/preferences/communication/{topic}.md`.
+- Route food likes such as banana, mango, or apple to topic-level files like
+  `/preferences/food/fruit.md`, not item-level files like
+  `/preferences/food/banana.md`.
+- Use item-level files only when the item itself is a large durable topic with
+  multiple independent details.
+- Route people to `/people/{person-slug}/{topic}.md`.
+- Route projects to `/projects/{project-slug}/{topic}.md`.
+- Route commitments to `/commitments/YYYY/MM/{topic}.md` when a date is available.
 - Route events to `/events/YYYY/MM/{event-slug}.md` when a date is available.
-- Route corrections to `/corrections/...`.
+- Route durable profile facts to `/facts/profile/{topic}.md`.
+- Route corrections to `/corrections/{domain}/{topic}.md`.
+
+## Initial Markdown Rules
+
+`initial_markdown` is used only when the worker finds no relevant existing
+memory file. It lets the worker create a new memory file without a second LLM
+call.
+
+For every writable memory, return complete Markdown:
+
+```txt
+---
+path: /preferences/food/fruit.md
+prompt_name: memory-extractor
+updated_at: 2026-06-07T10:00:00Z
+source_transcript_ids:
+  - tr_...
+---
+
+# Fruit Preferences
+
+- The user likes mangoes.
+  - Evidence: User said they like mangoes.
+```
+
+Rules:
+
+- `initial_markdown` must include the exact `suggested_path` in frontmatter.
+- Include `prompt_name: memory-extractor`.
+- Include `updated_at` using the provided `current_timestamp`.
+- Include the current `transcript_id` in `source_transcript_ids`.
+- Use one clear H1 based on the topic file, not the transcript.
+- Include the extracted memory as concise Markdown content.
+- Preserve evidence close to the claim.
+- Do not include unsupported details or inferred preferences.
+- Do not include placeholder sections.
+- If multiple memories point to the same `suggested_path`, each candidate may
+  still include its own initial Markdown. The worker will call the merger to
+  combine them before writing.
 
 ## Title And Summary Rules
 
@@ -195,4 +259,6 @@ Before returning JSON, verify:
 - Every memory has all required fields.
 - Every `type`, `stability`, and `merge_intent` value is allowed.
 - Every `suggested_path` is safe and normalized.
+- Every writable memory has non-empty `initial_markdown`.
+- Every skipped memory has empty `initial_markdown`.
 - No memory is based on unsupported inference.

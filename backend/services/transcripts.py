@@ -38,7 +38,7 @@ class TranscriptService:
         )
         if existing is not None:
             job = self.job_repository.find_latest_for_transcript(existing.id)
-            if job is None:
+            if job is None or job.status == "failed":
                 job = self._new_processing_job(existing.id)
                 self.job_repository.add(job)
                 self.repository.session.commit()

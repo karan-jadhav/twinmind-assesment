@@ -10,6 +10,7 @@ from backend.config import Settings, get_settings
 
 class S3Client(Protocol):
     def put_object(self, **kwargs: Any) -> dict[str, Any]: ...
+    def delete_object(self, **kwargs: Any) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,15 @@ class ObjectStorageService:
             put_object_kwargs["Metadata"] = metadata
 
         return self.client.put_object(**put_object_kwargs)
+
+    async def delete_object(self, *, key: str) -> None:
+        await to_thread.run_sync(self._delete_object, key)
+
+    def _delete_object(self, key: str) -> dict[str, Any]:
+        return self.client.delete_object(
+            Bucket=self.settings.s3_bucket,
+            Key=key,
+        )
 
     def _create_client(self) -> S3Client:
         config = Config(

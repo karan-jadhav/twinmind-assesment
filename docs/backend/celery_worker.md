@@ -54,12 +54,33 @@ memory generation workflow:
 ```txt
 1. Load processing job and transcript from PostgreSQL.
 2. Mark the job as processing and increment attempts.
-3. Extract memory candidates using FakeLLM locally or OpenRouter when enabled.
-4. Render Markdown memory files.
-5. Upload Markdown to S3-compatible object storage.
-6. Upsert the matching memory_files row with object metadata and content_text.
-7. Mark the job completed, or failed with a sanitized error message.
+3. Extract memory candidates and initial Markdown using FakeLLM locally or
+   OpenRouter when enabled.
+4. Retrieve relevant existing memory files from PostgreSQL.
+5. If there are no relevant files and candidate paths are unique, write initial
+   Markdown directly.
+6. Otherwise ask the LLM for a batched create/update/delete/skip memory plan.
+7. Upload changed Markdown files to S3-compatible object storage.
+8. Delete obsolete object storage files when the plan consolidates memories.
+9. Commit memory file metadata/content_text updates to PostgreSQL.
+10. Mark the job completed, or failed with a sanitized error message.
 ```
+
+The service logs INFO-level timing for each major phase:
+
+```txt
+memory_generation.extraction.completed
+memory_generation.retrieval.completed
+memory_generation.planning.skipped
+memory_generation.planning.completed
+memory_generation.object.uploaded
+memory_generation.db.committed
+memory_generation.operation.completed
+memory_generation.job.completed
+```
+
+These logs intentionally include IDs, paths, counts, and durations only. They do
+not include transcript content or generated memory Markdown.
 
 The task returns:
 

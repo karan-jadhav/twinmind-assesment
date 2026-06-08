@@ -1,4 +1,6 @@
 from collections.abc import Sequence
+import logging
+from time import perf_counter
 from typing import TypeVar
 
 from langchain_core.messages import AIMessage
@@ -10,6 +12,7 @@ from backend.llm.base import ChatMessage, LLMCompletion
 
 
 StructuredOutput = TypeVar("StructuredOutput", bound=BaseModel)
+logger = logging.getLogger(__name__)
 
 
 class OpenRouterLLMService:
@@ -36,8 +39,14 @@ class OpenRouterLLMService:
             temperature=temperature,
             max_completion_tokens=max_completion_tokens,
         )
+        started_at = perf_counter()
         response = await chat_model.ainvoke(
             [(message["role"], message["content"]) for message in messages]
+        )
+        logger.info(
+            "openrouter.completion.completed model=%s duration_ms=%s",
+            self.settings.openrouter_model,
+            self._duration_ms(started_at),
         )
 
         return self._parse_completion(response)
@@ -61,14 +70,30 @@ class OpenRouterLLMService:
             schema,
             method="json_schema",
         )
+        started_at = perf_counter()
         response = await structured_model.ainvoke(
             [(message["role"], message["content"]) for message in messages]
+        )
+        logger.info(
+            "openrouter.structured_response.completed "
+            "model=%s schema=%s duration_ms=%s",
+            self.settings.openrouter_model,
+            schema.__name__,
+            self._duration_ms(started_at),
         )
 
         if isinstance(response, schema):
             return response
 
-        return schema.model_validate(response)
+        validation_started_at = perf_counter()
+        validated_response = schema.model_validate(response)
+        logger.info(
+            "openrouter.structured_validation.completed "
+            "schema=%s duration_ms=%s",
+            schema.__name__,
+            self._duration_ms(validation_started_at),
+        )
+        return validated_response
 
     def _create_chat_model(
         self,
@@ -109,3 +134,6 @@ class OpenRouterLLMService:
             for key, value in dict(message.usage_metadata).items()
             if isinstance(value, int)
         }
+
+    def _duration_ms(self, started_at: float) -> int:
+        return int((perf_counter() - started_at) * 1000)
