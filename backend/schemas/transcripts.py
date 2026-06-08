@@ -1,6 +1,11 @@
+from datetime import datetime
 from typing import Any
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+
+TranscriptJobStatus = Literal["queued", "processing", "completed", "failed"]
 
 
 class TranscriptCreateRequest(BaseModel):
@@ -32,3 +37,16 @@ class TranscriptCreateResponse(BaseModel):
     transcript_id: str
     job_id: str
     status: str
+
+
+class TranscriptJobStatusResponse(BaseModel):
+    job_id: str
+    transcript_id: str
+    status: TranscriptJobStatus
+    attempts: int
+    max_attempts: int
+    error_message: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    updated_at: datetime

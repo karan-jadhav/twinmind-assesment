@@ -41,15 +41,18 @@ repository, and schemas as needed.
 
 ## Transcript Route
 
-`POST /transcripts` and `POST /api/transcripts` use the same layering:
+`POST /transcripts`, `POST /api/transcripts`,
+`GET /transcripts/jobs/{job_id}`, and
+`GET /api/transcripts/jobs/{job_id}` use the same layering:
 
 - `backend/api/routes_transcripts.py`
 - `backend/services/transcripts.py`
 - `backend/repositories/transcripts.py`
 - `backend/schemas/transcripts.py`
 
-The route stores transcripts only. Job creation will be added after the
-`processing_jobs` table exists.
+The route stores transcripts, creates a queued processing job, and dispatches the
+Celery memory-generation worker. The job status route is read-only and returns
+HTTP `404` when the job ID is unknown.
 
 Route handlers are async. CPU-bound or potentially expensive synchronous work
 inside a request should be offloaded explicitly; transcript ingestion currently
@@ -58,12 +61,11 @@ does this for SHA-256 content hashing.
 ## Worker
 
 Background work is configured through Celery in `backend/worker`. The Celery app
-uses Redis as the broker and result backend. The current worker task module only
-contains a ping task; memory processing tasks will be added once processing job
-state exists in the database.
+uses Redis as the broker and result backend. The worker processes queued
+transcript jobs and writes generated memory files to object storage.
 
 ## LLM
 
 Real LLM calls are isolated in `backend/llm`. The OpenRouter client uses the
 OpenAI-compatible chat completions API and defaults to
-`openai/gpt-oss-120b:free`.
+`openai/gpt-oss-120b:nitro`.

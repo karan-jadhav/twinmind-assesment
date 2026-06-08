@@ -11,7 +11,7 @@ def test_openrouter_settings_defaults():
     settings = Settings()
 
     assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
-    assert settings.openrouter_model == "openai/gpt-oss-120b:free"
+    assert settings.openrouter_model == "openai/gpt-oss-120b:nitro"
     assert settings.openrouter_app_title == "TwinMind"
 
 
@@ -34,7 +34,7 @@ def test_openrouter_service_builds_langchain_model(monkeypatch):
     service._create_chat_model(temperature=0.2, max_completion_tokens=128)
 
     assert captured_kwargs == {
-        "model": "openai/gpt-oss-120b:free",
+        "model": "openai/gpt-oss-120b:nitro",
         "api_key": SecretStr("sk-or-test"),
         "base_url": "https://openrouter.ai/api/v1",
         "app_url": "https://example.com",
@@ -54,7 +54,7 @@ async def test_openrouter_service_invokes_langchain_model():
             self.messages = messages
             return AIMessage(
                 content="Remembered.",
-                response_metadata={"model_name": "openai/gpt-oss-120b:free"},
+                response_metadata={"model_name": "openai/gpt-oss-120b:nitro"},
                 usage_metadata={
                     "input_tokens": 3,
                     "output_tokens": 2,
@@ -80,7 +80,7 @@ async def test_openrouter_service_invokes_langchain_model():
         ("user", "User prefers backend roles."),
     ]
     assert response.content == "Remembered."
-    assert response.model == "openai/gpt-oss-120b:free"
+    assert response.model == "openai/gpt-oss-120b:nitro"
     assert response.usage == {
         "input_tokens": 3,
         "output_tokens": 2,

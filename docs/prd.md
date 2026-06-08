@@ -236,7 +236,7 @@ GET /memories/grep?q=remote&path=/&case_sensitive=false&regex=false&context=2
 }
 ```
 
-## 6.6 GET /jobs/{id}
+## 6.6 GET /transcripts/jobs/{job_id}
 
 ### Purpose
 
@@ -246,12 +246,14 @@ Inspect background processing status.
 
 ```json
 {
-  "id": "job_01J...",
+  "job_id": "job_01J...",
   "transcript_id": "tr_01J...",
   "status": "completed",
   "attempts": 1,
-  "error": null,
+  "max_attempts": 3,
+  "error_message": null,
   "created_at": "2026-06-06T10:00:00Z",
+  "started_at": "2026-06-06T10:00:01Z",
   "completed_at": "2026-06-06T10:00:08Z"
 }
 ```
@@ -726,8 +728,7 @@ memory-wiki/
 ├── app/
 │   ├── api/
 │   │   ├── routes_transcripts.py
-│   │   ├── routes_memories.py
-│   │   └── routes_jobs.py
+│   │   └── routes_memories.py
 │   ├── core/
 │   │   ├── config.py
 │   │   ├── errors.py

@@ -1,8 +1,12 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import JSONResponse
 
 from backend.api.dependencies import TranscriptServiceDep
-from backend.schemas.transcripts import TranscriptCreateRequest, TranscriptCreateResponse
+from backend.schemas.transcripts import (
+    TranscriptCreateRequest,
+    TranscriptCreateResponse,
+    TranscriptJobStatusResponse,
+)
 
 
 router = APIRouter(tags=["transcripts"])
@@ -22,6 +26,24 @@ async def create_transcript(
         return JSONResponse(
             status_code=status.HTTP_200_OK,
             content=response.model_dump(),
+        )
+
+    return response
+
+
+@router.get(
+    "/transcripts/jobs/{job_id}",
+    response_model=TranscriptJobStatusResponse,
+)
+async def get_transcript_job_status(
+    job_id: str,
+    service: TranscriptServiceDep,
+) -> TranscriptJobStatusResponse:
+    response = service.get_job_status(job_id)
+    if response is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found",
         )
 
     return response

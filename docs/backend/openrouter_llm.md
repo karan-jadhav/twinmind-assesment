@@ -17,14 +17,14 @@ plus OpenAI-style `messages`.
 USE_FAKE_LLM=true
 OPENROUTER_API_KEY=
 OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
-OPENROUTER_MODEL=openai/gpt-oss-120b:free
+OPENROUTER_MODEL=openai/gpt-oss-120b:nitro
 OPENROUTER_APP_URL=
 OPENROUTER_APP_TITLE=TwinMind
 ```
 
 `OPENROUTER_APP_URL` and `OPENROUTER_APP_TITLE` are optional OpenRouter app
 attribution fields. `OPENROUTER_MODEL` defaults to
-`openai/gpt-oss-120b:free`.
+`openai/gpt-oss-120b:nitro`.
 
 ## Service
 

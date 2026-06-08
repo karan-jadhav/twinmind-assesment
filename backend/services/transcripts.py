@@ -1,4 +1,5 @@
 from hashlib import sha256
+from typing import cast
 from typing import Protocol
 from uuid import uuid4
 
@@ -7,7 +8,12 @@ from anyio import to_thread
 from backend.db.models import ProcessingJob, Transcript
 from backend.repositories.processing_jobs import ProcessingJobRepository
 from backend.repositories.transcripts import TranscriptRepository
-from backend.schemas.transcripts import TranscriptCreateRequest, TranscriptCreateResponse
+from backend.schemas.transcripts import (
+    TranscriptCreateRequest,
+    TranscriptCreateResponse,
+    TranscriptJobStatus,
+    TranscriptJobStatusResponse,
+)
 
 
 class MemoryJobDispatcher(Protocol):
@@ -74,6 +80,24 @@ class TranscriptService:
                 status=job.status,
             ),
             True,
+        )
+
+    def get_job_status(self, job_id: str) -> TranscriptJobStatusResponse | None:
+        job = self.job_repository.get(job_id)
+        if job is None:
+            return None
+
+        return TranscriptJobStatusResponse(
+            job_id=job.id,
+            transcript_id=job.transcript_id,
+            status=cast(TranscriptJobStatus, job.status),
+            attempts=job.attempts,
+            max_attempts=job.max_attempts,
+            error_message=job.error_message,
+            created_at=job.created_at,
+            started_at=job.started_at,
+            completed_at=job.completed_at,
+            updated_at=job.updated_at,
         )
 
     def _hash_content(self, content: str) -> str:

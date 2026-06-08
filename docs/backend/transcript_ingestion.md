@@ -62,18 +62,36 @@ Duplicate transcript:
 
 Duplicates return HTTP `200`; newly stored transcripts return HTTP `201`.
 
+Use `job_id` to poll the processing job:
+
+```bash
+curl http://127.0.0.1:8000/transcripts/jobs/job_...
+```
+
+The job status endpoint returns `queued`, `processing`, `completed`, or
+`failed`.
+
 ## Playground
 
 With the API and worker running, submit a sample transcript:
 
 ```bash
-uv run python scripts/playground_ingest.py
+uv run python scripts/submit_transcript.py
 ```
 
 Custom transcript:
 
 ```bash
-uv run python scripts/playground_ingest.py \
+uv run python scripts/submit_transcript.py \
   --transcript "User: I prefer Python backend work." \
   --idempotency-key playground-1
 ```
+
+Read a transcript from a file:
+
+```bash
+uv run python scripts/submit_transcript.py --transcript-file transcript.txt
+```
+
+The script polls `GET /transcripts/jobs/{job_id}` until the memory-generation
+job reaches `completed` or `failed`. Use `--no-wait` to submit without polling.
